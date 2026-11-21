@@ -22,6 +22,9 @@ RewriteRule ^blagoveshchensk-komsomolsk-na-amure\.html$ - [G,L]
 RewriteRule ^komsomolsk-na-amure-vladivostok\.html$ - [G,L]
 RewriteRule ^komsomolsk-na-amure-khabarovsk\.html$ - [G,L]
 
+# Снятый с публикации договор: блокируем и оставшуюся на сервере копию.
+RewriteRule ^files/contracts/bergvl\.ru-contract-20260227\.docx$ - [G,L]
+
 # Редирект с new на основной домен с сохранением пути и параметров.
 RewriteCond %{HTTP_HOST} ^new\.bergvl\.ru$ [NC]
 RewriteRule ^ https://bergvl.ru%{REQUEST_URI} [R=301,L]

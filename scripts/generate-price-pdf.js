@@ -30,6 +30,18 @@ export async function renderPriceHtml() {
   });
 }
 
+// Technical metadata, not the tariff effective date printed on the page.
+const metadataDate = new Date("2000-01-01T00:00:00Z");
+
+export async function normalizePricePdf(bytes) {
+  const pdf = await PDFDocument.load(bytes, {updateMetadata: false});
+  pdf.setCreationDate(metadataDate);
+  pdf.setModificationDate(metadataDate);
+  // Chromium currently omits /ID; do not retain a random ID if it starts adding one.
+  pdf.context.trailerInfo.ID = undefined;
+  return pdf.save();
+}
+
 export async function validatePricePdf(bytes) {
   const pdf = await PDFDocument.load(bytes);
   if (pdf.getPageCount() !== 1)
@@ -97,6 +109,7 @@ export async function generatePricePdf(
       waitForFonts: true,
       scale: 1
     });
+    bytes = await normalizePricePdf(bytes);
     await validatePricePdf(bytes);
   } finally {
     await browser.close();

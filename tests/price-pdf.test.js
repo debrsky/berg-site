@@ -1,4 +1,6 @@
 import {test} from "node:test";
+import {createHash} from "node:crypto";
+import {setTimeout as delay} from "node:timers/promises";
 import {strict as assert} from "node:assert";
 import {mkdtemp, readFile, readdir, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
@@ -8,6 +10,7 @@ import pug from "pug";
 import {PDFDocument} from "pdf-lib";
 import {
   generatePricePdf,
+  normalizePricePdf,
   renderPriceHtml,
   validatePricePdf
 } from "../scripts/generate-price-pdf.js";
@@ -170,7 +173,27 @@ test("Price PDF: build provides a single-page PDF at the download URL, without a
   );
 });
 
-test("Price PDF: standalone generator produces a real single-page A4 PDF", async () => {
+test("Price PDF: normalization removes time variance but preserves content changes", async () => {
+  async function sample(date, width = 842) {
+    const pdf = await PDFDocument.create({updateMetadata: false});
+    pdf.addPage([width, 595]);
+    pdf.setCreationDate(new Date(date));
+    pdf.setModificationDate(new Date(date));
+    return normalizePricePdf(await pdf.save());
+  }
+  const first = await sample("2020-01-01T00:00:00Z");
+  const later = await sample("2030-02-03T04:05:06Z");
+  assert.deepEqual(first, later);
+  assert.notDeepEqual(first, await sample("2030-02-03T04:05:06Z", 800));
+  const pdf = await PDFDocument.load(first, {updateMetadata: false});
+  assert.equal(pdf.getCreationDate().toISOString(), "2000-01-01T00:00:00.000Z");
+  assert.equal(
+    pdf.getModificationDate().toISOString(),
+    "2000-01-01T00:00:00.000Z"
+  );
+});
+
+test("Price PDF: independent renders produce identical SHA-256 with and without preview", async () => {
   const directory = await mkdtemp(join(tmpdir(), "berg-price-"));
   try {
     const pdfPath = await generatePricePdf(directory);
@@ -183,7 +206,13 @@ test("Price PDF: standalone generator produces a real single-page A4 PDF", async
       )
     );
     await rm(join(directory, previewFilename));
+    // PDF timestamps have second precision; do not let both renders share a second.
+    await delay(1100);
     await generatePricePdf(directory, {writeHtml: false});
+    const repeated = await readFile(join(directory, "price.pdf"));
+    const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+    assert.equal(sha256(repeated), sha256(bytes));
+    assert.deepEqual(repeated, bytes);
     assert.deepEqual(await readdir(directory), ["price.pdf"]);
   } finally {
     await rm(directory, {recursive: true, force: true});
