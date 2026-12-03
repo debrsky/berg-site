@@ -62,3 +62,26 @@ test("invoice handles missing units and does not mutate source data", () => {
   assert.deepEqual(item, {name: "Рейс"});
   assert.equal(getUnit({name: "Перевозка"}), "");
 });
+
+test("invoice sets payment term to 3 business days before 02.12.2026", () => {
+  for (const invDate of ["01.01.2026", "01.12.2026", "2026-12-01"]) {
+    const {html} = generateInvoice({inv_date: invDate});
+    assert.match(html, /Внимание! Срок оплаты счета 3 рабочих дня\./);
+  }
+});
+
+test("invoice sets payment term to 1 business day from 02.12.2026 and by default", () => {
+  for (const invDate of [
+    "02.12.2026",
+    "03.12.2026",
+    "2026-12-02",
+    "",
+    null,
+    undefined,
+    "invalid-date",
+    "31.02.2026"
+  ]) {
+    const {html} = generateInvoice({inv_date: invDate});
+    assert.match(html, /Внимание! Срок оплаты счета 1 рабочий день\./);
+  }
+});

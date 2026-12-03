@@ -1,3 +1,48 @@
+const ONE_DAY_PAYMENT_TERM_START_UTC = Date.UTC(2026, 11, 2);
+
+function parseInvoiceDateUtc(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  const dmyMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  const ymdMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+
+  let year;
+  let month;
+  let day;
+
+  if (dmyMatch) {
+    day = Number(dmyMatch[1]);
+    month = Number(dmyMatch[2]);
+    year = Number(dmyMatch[3]);
+  } else if (ymdMatch) {
+    year = Number(ymdMatch[1]);
+    month = Number(ymdMatch[2]);
+    day = Number(ymdMatch[3]);
+  } else {
+    return null;
+  }
+
+  const utc = Date.UTC(year, month - 1, day);
+  const date = new Date(utc);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return utc;
+}
+
+function getPaymentTermText(invDate) {
+  const dateUtc = parseInvoiceDateUtc(invDate);
+  if (dateUtc !== null && dateUtc < ONE_DAY_PAYMENT_TERM_START_UTC) {
+    return "3 рабочих дня";
+  }
+  return "1 рабочий день";
+}
+
 // eslint-disable-next-line sonarjs/cognitive-complexity
 export function generateInvoice(data, options = {}) {
   options = {stamp: false, signature: false, ...options};
@@ -99,6 +144,8 @@ export function generateInvoice(data, options = {}) {
   // Подписи и изображения
   const signatureSrc = seller.signature_base64 ? seller.signature_base64 : "";
   const stampSrc = seller.stamp_base64 ? seller.stamp_base64 : "";
+
+  const paymentTermText = getPaymentTermText(data?.inv_date);
 
   const html = `<style>
 .doc {
@@ -365,7 +412,7 @@ img.doc-image:not([src]) {
     <tbody>
   </table>
   ${bankDetailsNotice}
-  <p class="doc-warning">Внимание! Срок оплаты счета 3 рабочих дня.</p>
+  <p class="doc-warning">Внимание! Срок оплаты счета ${paymentTermText}.</p>
   <h1 class="doc-h1 doc-text-center doc-text-bold">Счет на оплату <span style="margin-right: 0.2ch;">№</span>${
     data?.nomer ?? ""
   } от ${data?.inv_date ?? ""}</h1>
