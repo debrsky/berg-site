@@ -221,7 +221,7 @@ test("SEO: agreed schedule, reception, storage and editorial exclusions", () => 
     assert.doesNotMatch(
       strip(
         read(file).replace(
-          /<details class="announcement__block">[\s\S]*?<\/details>/,
+          /<details class="announcement__block">[\s\S]*?<\/details>/g,
           ""
         )
       ),
